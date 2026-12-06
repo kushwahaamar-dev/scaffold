@@ -1,6 +1,4 @@
-import type { CheckpointState, ScaffoldContract, ScaffoldSettlement } from '../../domain/scaffold';
-import { Metric } from '../ui/Metric';
-import { ProgressBar } from '../ui/ProgressBar';
+import type { ScaffoldContract, ScaffoldSettlement } from '../../domain/scaffold';
 
 type ContractBoardProps = {
   contract: ScaffoldContract;
@@ -8,7 +6,16 @@ type ContractBoardProps = {
   live: boolean;
 };
 
+const fmtUsd = (value: number) => `$${value.toLocaleString('en-US')}`;
+
 export function ContractBoard({ contract, settlement, live }: ContractBoardProps) {
+  const pct = Math.min(100, Math.max(0, settlement.verifiedWeight));
+  const metrics = [
+    { label: 'Locked', value: fmtUsd(settlement.lockedAmount) },
+    { label: live ? 'Refunded' : 'Refundable', value: fmtUsd(settlement.refundableAmount) },
+    { label: 'Verified weight', value: `${settlement.verifiedWeight}%` },
+  ];
+
   return (
     <>
       <section aria-label="Settlement state" className="ledger-card">
@@ -17,22 +24,29 @@ export function ContractBoard({ contract, settlement, live }: ContractBoardProps
           <span>{contract.currency} escrow</span>
         </div>
         <div className="amount-row">
-          <span className="amount">{formatCurrency(settlement.releasedAmount)} released</span>
+          <span className="amount">{fmtUsd(settlement.releasedAmount)} released</span>
           <span className="amount-caption">
             {live ? 'on-chain · per-checkpoint' : 'to worker · checkpoint-weighted'}
           </span>
         </div>
         <div className="ledger-grid">
-          <Metric label="Locked" value={formatCurrency(settlement.lockedAmount)} />
-          <Metric label={live ? 'Refunded' : 'Refundable'} value={formatCurrency(settlement.refundableAmount)} />
-          <Metric label="Verified weight" value={`${settlement.verifiedWeight}%`} />
+          {metrics.map((m) => (
+            <div key={m.label} className="metric">
+              <div className="metric-value">{m.value}</div>
+              <div className="metric-label">{m.label}</div>
+            </div>
+          ))}
         </div>
         <div className="progress-block">
           <div className="progress-labels">
             <span>Checkpoint coverage</span>
             <span>{settlement.verifiedWeight}%</span>
           </div>
-          <ProgressBar pct={settlement.verifiedWeight} />
+          <div className="progress" role="presentation" aria-hidden="true">
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
         </div>
       </section>
 
@@ -50,9 +64,9 @@ export function ContractBoard({ contract, settlement, live }: ContractBoardProps
 
         <div className="checkpoint-grid">
           {contract.checkpoints.map((checkpoint) => (
-            <article key={checkpoint.id} className={checkpointCardClassName(checkpoint.state)}>
+            <article key={checkpoint.id} className={`checkpoint-card checkpoint-card--${checkpoint.state}`}>
               <div className="checkpoint-topline">
-                <span className={statePillClassName(checkpoint.state)}>{checkpoint.state}</span>
+                <span className={`state-pill state-pill--${checkpoint.state}`}>{checkpoint.state}</span>
                 <span className="weight">{checkpoint.weight}%</span>
               </div>
               <h3 className="checkpoint-title">{checkpoint.title}</h3>
@@ -63,16 +77,4 @@ export function ContractBoard({ contract, settlement, live }: ContractBoardProps
       </section>
     </>
   );
-}
-
-function formatCurrency(value: number) {
-  return `$${value.toLocaleString('en-US')}`;
-}
-
-function checkpointCardClassName(state: CheckpointState) {
-  return `checkpoint-card checkpoint-card--${state}`;
-}
-
-function statePillClassName(state: CheckpointState) {
-  return `state-pill state-pill--${state}`;
 }

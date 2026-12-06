@@ -5,13 +5,6 @@ import {
   type Message,
 } from '@aws-sdk/client-bedrock-runtime';
 
-export type BedrockModel =
-  | 'anthropic.claude-3-5-sonnet-20241022-v2:0'
-  | 'anthropic.claude-3-haiku-20240307-v1:0'
-  | 'us.amazon.nova-pro-v1:0'
-  | 'us.amazon.nova-lite-v1:0'
-  | string;
-
 export function bedrockClient() {
   return new BedrockRuntimeClient({
     region: process.env.AWS_REGION ?? 'us-east-1',

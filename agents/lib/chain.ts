@@ -3,8 +3,6 @@ import {
   createPublicClient,
   createWalletClient,
   http,
-  keccak256,
-  toBytes,
   type Address,
   type Hex,
   type PublicClient,
@@ -13,7 +11,8 @@ import {
 import { base, baseSepolia } from 'viem/chains';
 import { privateKeyToAccount } from 'viem/accounts';
 
-import { SCAFFOLD_ESCROW_ABI } from './scaffold-abi.js';
+import { SCAFFOLD_ESCROW_ABI } from '../../src/chain/abi.js';
+import { jobIdFor } from '../../src/domain/protocol.js';
 
 export type ChainName = 'base-sepolia' | 'base';
 
@@ -46,9 +45,7 @@ export function getUsdcAddress(): Address {
 export function loadPrivateKey(envVar: string): Hex {
   const raw = process.env[envVar];
   if (!raw) throw new Error(`${envVar} not set`);
-  if (raw.startsWith('0x')) return raw as Hex;
-  // Allow specifying a file path with a hex private key.
-  return readFileSync(raw, 'utf8').trim() as Hex;
+  return (raw.startsWith('0x') ? raw : readFileSync(raw, 'utf8').trim()) as Hex;
 }
 
 export type ChainCtx = {
@@ -66,10 +63,4 @@ export function buildClients(privateKeyEnv: string): ChainCtx {
   return { pub, wal, account };
 }
 
-export function jobIdFor(buyer: Address, nonce: bigint): Hex {
-  const buyerBytes = toBytes(buyer);
-  const nonceHex = nonce.toString(16).padStart(64, '0');
-  return keccak256(new Uint8Array([...buyerBytes, ...toBytes(`0x${nonceHex}`)])) as Hex;
-}
-
-export { SCAFFOLD_ESCROW_ABI };
+export { SCAFFOLD_ESCROW_ABI, jobIdFor };

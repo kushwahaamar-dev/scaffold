@@ -9,7 +9,7 @@ import {
   useWalletClient,
   useWriteContract,
 } from 'wagmi';
-import { parseUnits, formatUnits, keccak256, toBytes, type Address, type Hex } from 'viem';
+import { parseUnits, formatUnits, type Address, type Hex } from 'viem';
 import specTemplate from '../../agents/spec.example.json';
 
 import { ERC20_ABI, SCAFFOLD_ESCROW_ABI } from '../chain/abi';
@@ -19,7 +19,7 @@ import {
   getDemoCheckpointCount,
   getDemoCheckpointWeightsBasisPoints,
 } from '../domain/scaffold';
-import { specHash as hashSpec, type ScaffoldSpec } from '../domain/protocol';
+import { jobIdFor, specHash as hashSpec, type ScaffoldSpec } from '../domain/protocol';
 
 export type EscrowSession = {
   jobId: Hex;
@@ -90,11 +90,7 @@ export function OnChainEscrow({ onSession }: Props = {}) {
   // Compute jobId off-chain (matches solidity keccak256(buyer, nonce))
   const jobId = useMemo<Hex | null>(() => {
     const buyerAddr: Address | undefined = watchParams?.buyer ?? account.address;
-    if (!buyerAddr) return null;
-    const nonceBig = BigInt(nonce.trim() || '0');
-    const buyerBytes = toBytes(buyerAddr);
-    const nonceHex = nonceBig.toString(16).padStart(64, '0');
-    return keccak256(new Uint8Array([...buyerBytes, ...toBytes(`0x${nonceHex}`)])) as Hex;
+    return buyerAddr ? jobIdFor(buyerAddr, BigInt(nonce.trim() || '0')) : null;
   }, [account.address, nonce, watchParams]);
 
   const jobRead = useReadContract({

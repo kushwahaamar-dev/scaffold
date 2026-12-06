@@ -3,13 +3,22 @@ import {
   isAddress,
   keccak256,
   recoverMessageAddress,
-  stringToHex,
+  toBytes,
   type Address,
   type Hex,
 } from 'viem';
 
 export const SPEC_VERSION = 'scaffold-spec-v1' as const;
 export const MAX_ARTIFACT_BYTES = 60_000;
+
+const UTF8 = new TextEncoder();
+
+export function jobIdFor(buyer: Address, nonce: bigint): Hex {
+  const buf = new Uint8Array(52);
+  buf.set(toBytes(buyer), 0);
+  buf.set(toBytes(`0x${nonce.toString(16).padStart(64, '0')}`), 20);
+  return keccak256(buf);
+}
 
 export type VerificationKind = 'measured' | 'opinion';
 
@@ -53,25 +62,26 @@ export function canonicalJson(value: unknown): string {
 
 export function validateSpec(value: unknown): ScaffoldSpec {
   if (!value || typeof value !== 'object') throw new Error('spec must be an object');
-  const spec = value as ScaffoldSpec;
-  if (spec.version !== SPEC_VERSION) throw new Error(`unsupported spec version: ${String(spec.version)}`);
-  if (!spec.title || spec.title.length > 200) throw new Error('invalid spec title');
-  if (!Number.isSafeInteger(spec.chain_id) || spec.chain_id <= 0) throw new Error('invalid chain_id');
+  const raw = value as ScaffoldSpec;
+  if (raw.version !== SPEC_VERSION) throw new Error(`unsupported spec version: ${String(raw.version)}`);
+  if (!raw.title || raw.title.length > 200) throw new Error('invalid spec title');
+  if (!Number.isSafeInteger(raw.chain_id) || raw.chain_id <= 0) throw new Error('invalid chain_id');
+  const addresses = {} as Record<'escrow' | 'buyer' | 'worker' | 'arbiter' | 'token', Address>;
   for (const key of ['escrow', 'buyer', 'worker', 'arbiter', 'token'] as const) {
-    if (!isAddress(spec[key])) throw new Error(`invalid ${key}`);
-    spec[key] = getAddress(spec[key]);
+    if (!isAddress(raw[key])) throw new Error(`invalid ${key}`);
+    addresses[key] = getAddress(raw[key]);
   }
-  if (!/^\d+$/.test(spec.budget) || BigInt(spec.budget) <= 0n) throw new Error('invalid budget');
-  if (!/^\d+$/.test(spec.deadline) || BigInt(spec.deadline) <= 0n) throw new Error('invalid deadline');
-  if (!Number.isInteger(spec.quality_threshold_bps) || spec.quality_threshold_bps < 0 || spec.quality_threshold_bps > 10_000) {
+  if (!/^\d+$/.test(raw.budget) || BigInt(raw.budget) <= 0n) throw new Error('invalid budget');
+  if (!/^\d+$/.test(raw.deadline) || BigInt(raw.deadline) <= 0n) throw new Error('invalid deadline');
+  if (!Number.isInteger(raw.quality_threshold_bps) || raw.quality_threshold_bps < 0 || raw.quality_threshold_bps > 10_000) {
     throw new Error('invalid quality_threshold_bps');
   }
-  if (!Array.isArray(spec.checkpoints) || spec.checkpoints.length < 1 || spec.checkpoints.length > 16) {
+  if (!Array.isArray(raw.checkpoints) || raw.checkpoints.length < 1 || raw.checkpoints.length > 16) {
     throw new Error('checkpoint count must be 1..16');
   }
   const ids = new Set<string>();
   let totalWeight = 0;
-  for (const checkpoint of spec.checkpoints) {
+  for (const checkpoint of raw.checkpoints) {
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(checkpoint.id) || ids.has(checkpoint.id)) throw new Error('checkpoint ids must be unique slugs');
     ids.add(checkpoint.id);
     if (!checkpoint.title || checkpoint.title.length > 200) throw new Error(`invalid title for ${checkpoint.id}`);
@@ -83,16 +93,17 @@ export function validateSpec(value: unknown): ScaffoldSpec {
     totalWeight += checkpoint.weight_bps;
   }
   if (totalWeight !== 10_000) throw new Error(`checkpoint weights sum to ${totalWeight}, expected 10000`);
-  return spec;
+  return { ...raw, ...addresses };
 }
 
 export function specHash(spec: ScaffoldSpec): Hex {
-  return keccak256(stringToHex(canonicalJson(validateSpec(structuredClone(spec)))));
+  return keccak256(UTF8.encode(canonicalJson(validateSpec(spec))));
 }
 
 export function artifactHash(artifact: string): Hex {
-  if (new TextEncoder().encode(artifact).byteLength > MAX_ARTIFACT_BYTES) throw new Error(`artifact exceeds ${MAX_ARTIFACT_BYTES} bytes`);
-  return keccak256(stringToHex(artifact));
+  const bytes = UTF8.encode(artifact);
+  if (bytes.byteLength > MAX_ARTIFACT_BYTES) throw new Error(`artifact exceeds ${MAX_ARTIFACT_BYTES} bytes`);
+  return keccak256(bytes);
 }
 
 export function submissionMessage(auth: SubmissionAuthorization): string {

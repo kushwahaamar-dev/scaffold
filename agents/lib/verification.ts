@@ -7,38 +7,56 @@ export type ScoreResult = RawScore & {
   evidence_type: VerificationKind;
 };
 
+const UTF8 = new TextEncoder();
+const RE_LANDMARK = /<(header|main|section)\b/i;
+const RE_VIEWPORT_CSS = /@media|\b(vw|vh|clamp|min|max)\(/i;
+const RE_ANCHOR_HREF = /<a\b[^>]*\bhref=["']([^"']*)["']/gi;
+const RE_VALID_HREF = /^(https?:|mailto:|#[a-z0-9_-]+)/i;
+const RE_CSS_IMPORT = /@import\b/i;
+const RE_DOCTYPE = /^\s*<!doctype html>/i;
+const RE_TITLE = /<title>[^<]+<\/title>/i;
+const RE_META_DESC = /<meta\s+[^>]*name=["']description["']/i;
+const RE_META_OG = /<meta\s+[^>]*property=["']og:title["']/i;
+const RE_UNSAFE_JS = /\son[a-z]+\s*=|\beval\s*\(/i;
+
 export function validateModelScores(value: unknown, expectedIds: string[]): RawScore[] {
   if (!value || typeof value !== 'object' || !Array.isArray((value as { results?: unknown }).results)) throw new Error('model output must contain results[]');
   const rows = (value as { results: unknown[] }).results;
   if (rows.length !== expectedIds.length) throw new Error('model output is incomplete');
+  const expected = new Set(expectedIds);
   const seen = new Set<string>();
   const parsed = rows.map((row) => {
     if (!row || typeof row !== 'object') throw new Error('model result must be an object');
     const result = row as RawScore;
-    if (!expectedIds.includes(result.checkpoint_id) || seen.has(result.checkpoint_id)) throw new Error('model returned unknown or duplicate checkpoint');
+    if (!expected.has(result.checkpoint_id) || seen.has(result.checkpoint_id)) throw new Error('model returned unknown or duplicate checkpoint');
     if (!Number.isInteger(result.quality_bps) || result.quality_bps < 0 || result.quality_bps > 10_000) throw new Error('model quality_bps is invalid');
     if (typeof result.evidence !== 'string' || result.evidence.length < 1 || result.evidence.length > 2_000) throw new Error('model evidence is invalid');
     seen.add(result.checkpoint_id);
     return result;
   });
-  if (expectedIds.some((id) => !seen.has(id))) throw new Error('model output is incomplete');
+  if (seen.size !== expected.size) throw new Error('model output is incomplete');
   return parsed;
 }
 
 function measuredQuality(id: string, artifact: string): RawScore | null {
-  const lower = artifact.toLowerCase();
   const pass = (ok: boolean, evidence: string): RawScore => ({ checkpoint_id: id, quality_bps: ok ? 10_000 : 0, evidence });
   switch (id) {
     case 'spec': return pass(true, 'Verifier validated the committed versioned specification, checkpoint order, and weights.');
-    case 'responsive': return pass(/<(header|main|section)\b/i.test(artifact) && /@media|\b(vw|vh|clamp|min|max)\(/i.test(artifact), 'Static HTML check for semantic landmarks and viewport-aware CSS.');
+    case 'responsive': return pass(RE_LANDMARK.test(artifact) && RE_VIEWPORT_CSS.test(artifact), 'Static HTML check for semantic landmarks and viewport-aware CSS.');
     case 'links': {
-      const hrefs = [...artifact.matchAll(/<a\b[^>]*\bhref=["']([^"']*)["']/gi)].map((m) => m[1]);
-      return pass(hrefs.length > 0 && hrefs.every((href) => href !== '#' && (/^(https?:|mailto:|#[a-z0-9_-]+)/i.test(href))), 'Parsed anchor href values and rejected empty placeholders.');
+      let count = 0;
+      let allValid = true;
+      for (const m of artifact.matchAll(RE_ANCHOR_HREF)) {
+        count++;
+        const href = m[1];
+        if (href === '#' || !RE_VALID_HREF.test(href)) { allValid = false; break; }
+      }
+      return pass(count > 0 && allValid, 'Parsed anchor href values and rejected empty placeholders.');
     }
-    case 'performance': return pass(new TextEncoder().encode(artifact).byteLength < 50_000 && !/@import\b/i.test(artifact), 'Measured artifact bytes and checked CSS imports.');
-    case 'deploy': return pass(/^\s*<!doctype html>/i.test(artifact) && /<title>[^<]+<\/title>/i.test(artifact), 'Parsed required doctype and title markers.');
-    case 'handoff': return pass(/<meta\s+[^>]*name=["']description["']/i.test(artifact) && /<meta\s+[^>]*property=["']og:title["']/i.test(artifact), 'Parsed description and Open Graph title metadata.');
-    case 'audit': return pass(!/\son[a-z]+\s*=|\beval\s*\(/i.test(lower), 'Scanned for inline event handlers and eval calls.');
+    case 'performance': return pass(UTF8.encode(artifact).byteLength < 50_000 && !RE_CSS_IMPORT.test(artifact), 'Measured artifact bytes and checked CSS imports.');
+    case 'deploy': return pass(RE_DOCTYPE.test(artifact) && RE_TITLE.test(artifact), 'Parsed required doctype and title markers.');
+    case 'handoff': return pass(RE_META_DESC.test(artifact) && RE_META_OG.test(artifact), 'Parsed description and Open Graph title metadata.');
+    case 'audit': return pass(!RE_UNSAFE_JS.test(artifact), 'Scanned for inline event handlers and eval calls.');
     default: return null;
   }
 }

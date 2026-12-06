@@ -77,6 +77,7 @@ contract ScaffoldEscrow {
     error NotRefundable();
     error DeadlineNotReached();
     error ZeroBudget();
+    error BudgetTooLarge();
     error BadToken();
 
     function jobIdFor(address buyer, uint256 nonce) public pure returns (bytes32) {
@@ -96,18 +97,23 @@ contract ScaffoldEscrow {
         bytes32 specHash
     ) external returns (bytes32 jobId) {
         if (budget == 0) revert ZeroBudget();
+        if (budget > type(uint256).max / BPS_DENOM) revert BudgetTooLarge();
         if (checkpointCount == 0 || checkpointCount > MAX_CHECKPOINTS) revert BadCheckpointCount();
         if (qualityThresholdBps > BPS_DENOM) revert BadThreshold();
-
-        uint32 sum;
-        for (uint256 i = 0; i < checkpointCount; ++i) {
-            sum += uint32(weights[i]);
-        }
-        if (sum != BPS_DENOM) revert WeightsMustSumTo10000();
 
         jobId = jobIdFor(msg.sender, nonce);
         Job storage j = _jobs[jobId];
         if (j.buyer != address(0)) revert JobAlreadyExists();
+
+        uint32 sum;
+        uint16[MAX_CHECKPOINTS] memory packedWeights;
+        for (uint256 i = 0; i < checkpointCount; ) {
+            uint16 w = weights[i];
+            sum += uint32(w);
+            packedWeights[i] = w;
+            unchecked { ++i; }
+        }
+        if (sum != BPS_DENOM) revert WeightsMustSumTo10000();
 
         j.buyer = msg.sender;
         j.worker = worker;
@@ -118,9 +124,7 @@ contract ScaffoldEscrow {
         j.qualityThresholdBps = qualityThresholdBps;
         j.checkpointCount = checkpointCount;
         j.specHash = specHash;
-        for (uint256 i = 0; i < checkpointCount; ++i) {
-            j.weights[i] = weights[i];
-        }
+        j.weights = packedWeights;
 
         emit JobInitialized(jobId, msg.sender, worker, arbiter, budget, deadline, qualityThresholdBps, specHash);
     }
@@ -155,9 +159,10 @@ contract ScaffoldEscrow {
         if (target <= already) revert NoForwardProgress();
 
         uint16 deltaBps = target - already;
+        uint16 totalProgress = j.totalProgressBps + deltaBps;
         j.bpsReleasedPerCp[checkpointIndex] = target;
-        j.totalProgressBps += deltaBps;
-        uint256 earnedToDate = (j.budget * j.totalProgressBps) / BPS_DENOM;
+        j.totalProgressBps = totalProgress;
+        uint256 earnedToDate = (j.budget * totalProgress) / BPS_DENOM;
         uint256 amount = earnedToDate - j.workerPaid;
         j.workerPaid = earnedToDate;
         if (amount > 0) j.token.safeTransfer(j.worker, amount);

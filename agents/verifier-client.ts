@@ -11,7 +11,7 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { wrapFetchWithPayment } from 'x402-fetch';
-import { buildClients, loadPrivateKey } from './lib/chain.js';
+import { buildClients } from './lib/chain.js';
 import { artifactHash, specHash, submissionMessage, validateSpec, type ScaffoldSpec, type SubmissionAuthorization } from '../src/domain/protocol.js';
 
 async function main() {
@@ -28,7 +28,6 @@ async function main() {
 
   // Build a viem wallet client for x402 to sign payment authorizations with.
   const { wal: walletClient, account } = buildClients('WORKER_PRIVATE_KEY');
-  loadPrivateKey('WORKER_PRIVATE_KEY'); // sanity
 
   const fetchWithPayment = wrapFetchWithPayment(fetch, walletClient as unknown as Parameters<typeof wrapFetchWithPayment>[1]);
 

@@ -101,7 +101,10 @@ async function validateCommitment(spec: ScaffoldSpec, auth: SubmissionAuthorizat
   assertSameAddress('spec escrow', spec.escrow, chain.escrow);
   const committedHash = specHash(spec);
   if (auth.spec_hash !== committedHash) throw new Error('authorization spec hash mismatch');
-  const job = await chain.readJob(auth.job_id);
+  const [job, signer] = await Promise.all([
+    chain.readJob(auth.job_id),
+    recoverSubmissionSigner(auth, signature),
+  ]);
   if (job.specHash !== committedHash) throw new Error('spec does not match on-chain commitment');
   assertSameAddress('buyer', spec.buyer, job.buyer);
   assertSameAddress('worker', spec.worker, job.worker);
@@ -111,25 +114,30 @@ async function validateCommitment(spec: ScaffoldSpec, auth: SubmissionAuthorizat
   if (spec.budget !== job.budget.toString() || spec.deadline !== job.deadline.toString() || spec.quality_threshold_bps !== job.qualityThresholdBps) throw new Error('spec settlement terms do not match job');
   if (spec.checkpoints.length !== job.checkpointCount) throw new Error('checkpoint count mismatch');
   if (!job.deposited || job.finalized) throw new Error('job is not active');
-  for (let i = 0; i < spec.checkpoints.length; i++) {
-    const progress = await chain.readProgress(auth.job_id, i);
-    if (progress.weight !== spec.checkpoints[i].weight_bps) throw new Error(`checkpoint weight mismatch at ${i}`);
+  const progresses = await Promise.all(spec.checkpoints.map((_, i) => chain.readProgress(auth.job_id, i)));
+  for (let i = 0; i < progresses.length; i++) {
+    if (progresses[i].weight !== spec.checkpoints[i].weight_bps) throw new Error(`checkpoint weight mismatch at ${i}`);
   }
-  const signer = await recoverSubmissionSigner(auth, signature);
   assertSameAddress('submission signer', signer, job.worker);
 }
 
 async function settle(record: AuditRecord, chain: ChainGateway, store: AuditStore): Promise<AuditRecord> {
   record.state = 'settling'; record.updated_at = new Date().toISOString(); await store.put(record);
-  for (const tx of record.transactions.filter((item) => (item.status === 'submitted' || item.status === 'uncertain') && item.hash)) {
-    const state = await chain.receipt(tx.hash!, false);
-    tx.status = state === 'confirmed' ? 'confirmed' : state === 'failed' ? 'failed' : 'uncertain';
-    if (state === 'unknown') { record.state = 'uncertain'; record.updated_at = new Date().toISOString(); await store.put(record); return record; }
+  const pending = record.transactions.filter((item) => (item.status === 'submitted' || item.status === 'uncertain') && item.hash);
+  if (pending.length > 0) {
+    const states = await Promise.all(pending.map((tx) => chain.receipt(tx.hash!, false)));
+    let hasUnknown = false;
+    for (let i = 0; i < pending.length; i++) {
+      const state = states[i];
+      pending[i].status = state === 'confirmed' ? 'confirmed' : state === 'failed' ? 'failed' : 'uncertain';
+      if (state === 'unknown') hasUnknown = true;
+    }
+    if (hasUnknown) { record.state = 'uncertain'; record.updated_at = new Date().toISOString(); await store.put(record); return record; }
   }
+  const currents = await Promise.all(record.scores!.map((_, index) => chain.readProgress(record.job_id, index)));
   for (let index = 0; index < record.scores!.length; index++) {
     const score = record.scores![index];
-    const current = await chain.readProgress(record.job_id, index);
-    if (score.weighted_progress_bps <= current.progress) {
+    if (score.weighted_progress_bps <= currents[index].progress) {
       record.transactions.push({ checkpoint_id: score.checkpoint_id, target_progress_bps: score.weighted_progress_bps, status: 'skipped' });
       continue;
     }
@@ -154,7 +162,7 @@ async function settle(record: AuditRecord, chain: ChainGateway, store: AuditStor
 }
 
 export async function processScoreRequest(body: ScoreRequestBody, deps: Required<VerifierDeps>): Promise<AuditRecord> {
-  const spec = validateSpec(structuredClone(body.spec));
+  const spec = validateSpec(body.spec);
   if (typeof body.artifact !== 'string') throw new Error('artifact must be supplied inline');
   const actualArtifactHash = artifactHash(body.artifact);
   if (body.authorization.artifact_hash !== actualArtifactHash) throw new Error('artifact hash mismatch');
