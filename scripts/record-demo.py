@@ -2,7 +2,7 @@
 Records a silent screen-only walkthrough of the live Scaffold dashboard.
 
 Drives every section in sequence with realistic mouse movement and scrolling.
-Output: docs/demo-video/scaffold-walkthrough-silent.mp4 (1920x1080 @ 25fps).
+Output: a .webm in docs/demo-video/raw/ (path printed at the end); convert to mp4 with ffmpeg if needed.
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -153,8 +153,8 @@ def main():
         context.close()
         browser.close()
 
-    # The video file is written when context closes; rename it.
-    raws = list(RAW_DIR.glob("*.webm"))
+    # The video file is written when context closes; take the newest one.
+    raws = sorted(RAW_DIR.glob("*.webm"), key=lambda f: f.stat().st_mtime)
     if not raws:
         raise RuntimeError(f"no video file in {RAW_DIR}")
     src = raws[-1]

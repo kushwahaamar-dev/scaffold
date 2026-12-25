@@ -168,11 +168,12 @@ export function OnChainEscrow({ onSession }: Props = {}) {
 
   const waitForTx = useWaitForTransactionReceipt({ hash: lastTx ?? undefined, query: { enabled: !!lastTx } });
 
+  const refetchJob = jobRead.refetch;
   useEffect(() => {
     if (waitForTx.data) {
-      void jobRead.refetch();
+      void refetchJob();
     }
-  }, [waitForTx.data, jobRead]);
+  }, [waitForTx.data, refetchJob]);
 
   const wrap = (label: string, run: () => Promise<Hex>) => async () => {
     setBusy(true); setErr(null);

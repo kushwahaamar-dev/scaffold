@@ -53,6 +53,17 @@ export function Leaderboard() {
         for (const ev of inits) {
           jobToWorker.set(ev.args.jobId as string, ev.args.worker as Address);
         }
+        // Jobs initialized before the scan window still show up in releases.
+        for (const jobId of perJob.keys()) {
+          if (jobToWorker.has(jobId)) continue;
+          const job = await publicClient.readContract({
+            address: escrowAddr,
+            abi: SCAFFOLD_ESCROW_ABI,
+            functionName: 'getJob',
+            args: [jobId as `0x${string}`],
+          });
+          jobToWorker.set(jobId, job[1] as Address);
+        }
         const byWorker = new Map<Address, Row>();
         for (const [jobId, total] of perJob) {
           const worker = jobToWorker.get(jobId);
@@ -84,7 +95,7 @@ export function Leaderboard() {
           <p className="section-label">Worker leaderboard</p>
           <h2 className="section-title chain-title">Earned USDC = on-chain reputation</h2>
           <p className="section-text chain-lede">
-            Lifetime USDC released across every Scaffold job on Base, indexed from
+            USDC released over roughly the last 2.5 hours across Scaffold jobs, indexed from
             <code> ReleaseStreamed</code> events. Reputation is just money the verifier signed off on.
           </p>
         </div>
