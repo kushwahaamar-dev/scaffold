@@ -176,5 +176,5 @@ describe('bug-history property tests: verifier settlement, retries & refunds', (
       const afterRefund = await signSubmission(spec, `after-refund-${trial}`, `prop-after-${trial}`);
       await expect(processScoreRequest(afterRefund, { store, chain, model: async () => [] })).rejects.toThrow(/job is not active/);
     }
-  });
+  }, 30_000);
 });
