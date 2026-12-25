@@ -219,8 +219,6 @@ contract ScaffoldEscrow {
         emit Finalized(jobId, paysWorker, surplus);
     }
 
-    // ─── views ────────────────────────────────────────────────────────────
-
     function getJob(bytes32 jobId)
         external
         view

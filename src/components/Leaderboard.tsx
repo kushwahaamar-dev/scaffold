@@ -36,14 +36,12 @@ export function Leaderboard() {
           fromBlock,
           toBlock: head,
         });
-        // Map jobId → released sum
         const perJob = new Map<string, bigint>();
         for (const ev of events) {
           const jobId = ev.args.jobId as string;
           const amount = ev.args.amount as bigint;
           perJob.set(jobId, (perJob.get(jobId) ?? 0n) + amount);
         }
-        // Pull JobInitialized events to map jobId → worker
         const inits = await publicClient.getContractEvents({
           address: escrowAddr,
           abi: SCAFFOLD_ESCROW_ABI,
@@ -55,7 +53,6 @@ export function Leaderboard() {
         for (const ev of inits) {
           jobToWorker.set(ev.args.jobId as string, ev.args.worker as Address);
         }
-        // Aggregate by worker
         const byWorker = new Map<Address, Row>();
         for (const [jobId, total] of perJob) {
           const worker = jobToWorker.get(jobId);
