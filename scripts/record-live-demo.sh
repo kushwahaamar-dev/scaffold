@@ -32,7 +32,7 @@ cat <<'BANNER'
 ║   3. Stop recording when the run finishes                         ║
 ║                                                                   ║
 ║  PUT YOUR BRAVE TAB ON SCREEN NOW — make the dashboard visible.   ║
-║  If your laptop has multiple displays, I capture display 0.       ║
+║  If your laptop has multiple displays, set SCREEN_DEVICE.         ║
 ╚═══════════════════════════════════════════════════════════════════╝
 BANNER
 for i in 7 6 5 4 3 2 1; do printf "\rstarting in %d... " "$i"; sleep 1; done
@@ -42,11 +42,13 @@ printf "\rRECORDING NOW                          \n"
 # rate; we transcode at -r 30 and CRF 18 for crisp text.
 ffmpeg -y \
   -hide_banner -loglevel warning \
-  -f avfoundation -framerate 30 -capture_cursor 1 -i "4" \
+  -f avfoundation -framerate 30 -capture_cursor 1 -i "${SCREEN_DEVICE:-4}" \
   -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \
   -movflags +faststart \
   "$RAW" &
 FFPID=$!
+# Stop recording even if the demo fails under set -e.
+trap 'kill -SIGTERM "$FFPID" 2>/dev/null || true' EXIT
 
 # Tiny grace so ffmpeg starts cleanly before the demo fires.
 sleep 2

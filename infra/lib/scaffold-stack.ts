@@ -5,7 +5,7 @@ import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, Billing, TableV2 } from 'aws-cdk-lib/aws-dynamodb';
-import { ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Distribution, ViewerProtocolPolicy, AllowedMethods, CachePolicy, OriginRequestPolicy } from 'aws-cdk-lib/aws-cloudfront';
 import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 
@@ -18,8 +18,8 @@ import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
  *                                                ├─► DynamoDB (job/score audit log)
  *                                                └─► Base RPC + ScaffoldEscrow.releaseStreamed
  *
- * The Lambda is identical to agents/verifier-server.ts — same Express handler,
- * wrapped via aws-lambda-web-adapter.
+ * The Lambda is identical to agents/verifier-server.ts — the exported `handler`
+ * wraps the Express app with @codegenie/serverless-express.
  */
 export class ScaffoldStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -76,14 +76,15 @@ export class ScaffoldStack extends Stack {
       new PolicyStatement({
         actions: ['bedrock:InvokeModel', 'bedrock:Converse'],
         resources: [
-          `arn:aws:bedrock:${this.region}::foundation-model/anthropic.claude-*`,
-          `arn:aws:bedrock:${this.region}::foundation-model/amazon.nova-*`,
           `arn:aws:bedrock:*::foundation-model/anthropic.claude-*`,
           `arn:aws:bedrock:*::foundation-model/amazon.nova-*`,
+          // The default model id is a cross-region inference profile, which is
+          // authorised by its own ARN in addition to the underlying models.
+          `arn:aws:bedrock:${this.region}:${this.account}:inference-profile/*.anthropic.claude-*`,
+          `arn:aws:bedrock:${this.region}:${this.account}:inference-profile/*.amazon.nova-*`,
         ],
       }),
     );
-    verifier.role?.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'));
 
     const api = new HttpApi(this, 'VerifierApi');
     api.addRoutes({

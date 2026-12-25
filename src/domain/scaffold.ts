@@ -18,7 +18,6 @@ export interface ScaffoldContract {
   budget: number;
   streamCap: number;
   currency: 'USDC';
-  network: 'base-sepolia';
   checkpoints: ScaffoldCheckpoint[];
   auditTrail: ScaffoldAuditEvent[];
   onChainSettlement?: {
@@ -32,13 +31,6 @@ export interface ScaffoldContract {
 export interface ScaffoldAuditEvent {
   at: string;
   summary: string;
-}
-
-export interface VerifierResult {
-  checkpointId: string;
-  state: Exclude<CheckpointState, 'pending' | 'running'>;
-  evidence: string;
-  verifier: string;
 }
 
 export interface ContractIntegrity {
@@ -160,7 +152,6 @@ export function createDemoContract(): ScaffoldContract {
     budget: 1500,
     streamCap: 900,
     currency: 'USDC',
-    network: 'base-sepolia',
     checkpoints: DEMO_CHECKPOINTS.map((checkpoint) => ({ ...checkpoint })),
     auditTrail: [
       {
@@ -241,39 +232,6 @@ export function evaluateContract(contract: ScaffoldContract): ScaffoldSettlement
     failedCheckpoints,
     nextAction: firstFailure ? `Worker must repair: ${firstFailure}` : 'Continue streaming against remaining checkpoints',
     auditTrail: contract.auditTrail,
-  };
-}
-
-export function applyVerifierResult(contract: ScaffoldContract, result: VerifierResult): ScaffoldContract {
-  let matchedCheckpoint = false;
-  const checkpoints = contract.checkpoints.map((checkpoint) => {
-    if (checkpoint.id !== result.checkpointId) {
-      return checkpoint;
-    }
-
-    matchedCheckpoint = true;
-    return {
-      ...checkpoint,
-      state: result.state,
-      evidence: result.evidence,
-      verifier: result.verifier,
-    };
-  });
-
-  if (!matchedCheckpoint) {
-    throw new Error(`Unknown checkpoint: ${result.checkpointId}`);
-  }
-
-  return {
-    ...contract,
-    checkpoints,
-    auditTrail: [
-      ...contract.auditTrail,
-      {
-        at: new Date(0).toISOString(),
-        summary: `${result.checkpointId} ${result.state} by ${result.verifier}`,
-      },
-    ],
   };
 }
 

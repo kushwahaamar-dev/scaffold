@@ -35,8 +35,6 @@ shutil.rmtree(RAW_DIR, ignore_errors=True)
 RAW_DIR.mkdir()
 
 BUYER = "0x55981b98768fF51DA43a67d7BB371707C5A8307b"
-WORKER = "0xd3df327BFa53E30dA2ad81141Cd839B2b0271Dd3"
-ARBITER = "0xFD68e720D5bEBBa75f0C1bcd98238Bc578BF0A10"
 NONCE = str(int(time.time()))
 
 WATCH_URL = (
@@ -96,13 +94,11 @@ def main():
         page.goto(WATCH_URL, wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(2000)
 
-        # ── Scene 1 — hero ───────────────────────────────────────────────
         print("scene 1 — hero")
         hover(page, ".brand-name", hold_ms=1200)
         hover(page, ".title", hold_ms=2000)
         hover(page, ".subtitle", hold_ms=2000)
 
-        # ── Scene 2 — checkpoint board (briefly) ─────────────────────────
         print("scene 2 — checkpoint board")
         smooth_scroll_to(page, 1100)
         page.wait_for_timeout(800)
@@ -110,18 +106,15 @@ def main():
         for i in range(1, 5):
             hover(page, f".checkpoint-grid > *:nth-child({i})", hold_ms=400)
 
-        # ── Scene 3 — POSITION on chain-state card BEFORE firing agent ──
         print("scene 3 — position on chain-state card")
         smooth_scroll_to(page, 2300)
         page.wait_for_timeout(1500)
         hover(page, ".chain-section .chain-title", hold_ms=1500)
 
-        # ── Scene 4 — kick off agent:demo ───────────────────────────────
         print("scene 4 — launching agent:demo")
         env = os.environ.copy()
         env["NONCE"] = NONCE
         env["BUDGET_USDC"] = "1"
-        agent_log_path = REPO / "/tmp/agent-demo-watch.log"
         agent_proc = subprocess.Popen(
             ["npm", "run", "agent:demo"],
             cwd=str(REPO),
@@ -132,13 +125,10 @@ def main():
             bufsize=1,
         )
 
-        agent_state = {"finished": False}
-
         def stream_agent():
             for line in agent_proc.stdout:  # type: ignore[union-attr]
                 if line.startswith("  · ") or line.startswith("[demo]"):
                     print(f"    AGENT: {line.rstrip()}")
-            agent_state["finished"] = True
 
         threading.Thread(target=stream_agent, daemon=True).start()
 
@@ -149,7 +139,6 @@ def main():
             hover(page, ".chain-state-list", hold_ms=400) if page.locator(".chain-state-list").count() else None
             page.wait_for_timeout(150)
 
-        # ── Scene 5 — score checkpoints (this is where the panels move) ──
         print("scene 5 — score-by-checkpoint card (live updates)")
         smooth_scroll_to(page, 2900)
         page.wait_for_timeout(800)
@@ -161,7 +150,6 @@ def main():
             for i in range(1, 10):
                 hover(page, f".release-grid > *:nth-child({i})", hold_ms=240)
 
-        # ── Scene 6 — back to hero (ledger ticking) ──────────────────────
         print("scene 6 — hero ledger should now show populated state")
         smooth_scroll_to(page, 0, steps=30)
         page.wait_for_timeout(1500)
@@ -171,7 +159,6 @@ def main():
         hover(page, ".ledger-grid > *:nth-child(3)", hold_ms=900)
         hover(page, ".progress-block", hold_ms=2000)
 
-        # ── Scene 7 — leaderboard ────────────────────────────────────────
         print("scene 7 — leaderboard")
         smooth_scroll_to(page, 3700)
         page.wait_for_timeout(2000)
@@ -187,7 +174,6 @@ def main():
         print("  agent done")
         page.wait_for_timeout(6000)  # let dashboard polls catch up
 
-        # ── Scene 8 — closing pan over hero with final state ─────────────
         print("scene 8 — closing pan")
         smooth_scroll_to(page, 0, steps=40, delay_ms=50)
         page.wait_for_timeout(2500)

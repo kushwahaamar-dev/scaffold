@@ -157,7 +157,6 @@ export function OnChainEscrow({ onSession }: Props = {}) {
     return () => { cancelled = true; clearInterval(id); };
   }, [escrowAddr, jobId, session, publicClient]);
 
-  // Push session up
   useEffect(() => {
     if (!onSession) return;
     if (!session) {
@@ -169,12 +168,12 @@ export function OnChainEscrow({ onSession }: Props = {}) {
 
   const waitForTx = useWaitForTransactionReceipt({ hash: lastTx ?? undefined, query: { enabled: !!lastTx } });
 
-  // Refetch on tx confirmation.
+  const refetchJob = jobRead.refetch;
   useEffect(() => {
     if (waitForTx.data) {
-      void jobRead.refetch();
+      void refetchJob();
     }
-  }, [waitForTx.data, jobRead]);
+  }, [waitForTx.data, refetchJob]);
 
   const wrap = (label: string, run: () => Promise<Hex>) => async () => {
     setBusy(true); setErr(null);
@@ -222,7 +221,6 @@ export function OnChainEscrow({ onSession }: Props = {}) {
     if (!account.address || !escrowAddr || !jobId) throw new Error('Initialize first');
     if (!session) throw new Error('Job not loaded');
     if (!walletClient.data) throw new Error('No wallet client');
-    // Approve max USDC, then deposit
     const approveTx = await writeContractAsync({
       address: usdcAddr,
       abi: ERC20_ABI,

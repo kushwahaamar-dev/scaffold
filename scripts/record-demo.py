@@ -2,7 +2,7 @@
 Records a silent screen-only walkthrough of the live Scaffold dashboard.
 
 Drives every section in sequence with realistic mouse movement and scrolling.
-Output: docs/demo-video/scaffold-walkthrough-silent.mp4 (1920x1080 @ 25fps).
+Output: a .webm in docs/demo-video/raw/ (path printed at the end); convert to mp4 with ffmpeg if needed.
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -63,7 +63,6 @@ def main():
         )
         page = context.new_page()
 
-        # ── Scene 1 — hero ────────────────────────────────────────────────
         print("scene 1: hero")
         page.goto("http://localhost:5173", wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(4000)
@@ -77,7 +76,6 @@ def main():
         hover(page, ".hero-actions button:nth-child(2)")  # Get started
         hover(page, ".hero-meta", hold_ms=1500)
 
-        # ── Scene 2 — ledger card ────────────────────────────────────────
         print("scene 2: ledger card")
         smooth_scroll_to(page, 500)
         page.wait_for_timeout(1800)
@@ -87,7 +85,6 @@ def main():
         hover(page, ".ledger-grid > *:nth-child(3)", hold_ms=1300)
         hover(page, ".progress-block", hold_ms=2000)
 
-        # ── Scene 3 — checkpoint board ───────────────────────────────────
         print("scene 3: checkpoint board")
         smooth_scroll_to(page, 1100)
         page.wait_for_timeout(1500)
@@ -95,7 +92,6 @@ def main():
         for i in range(1, 7):
             hover(page, f".checkpoint-grid > *:nth-child({i})", hold_ms=900)
 
-        # ── Scene 4 — escrow controls (3 cards) ───────────────────────────
         print("scene 4: escrow operator UI")
         smooth_scroll_to(page, 2000)
         page.wait_for_timeout(1200)
@@ -141,7 +137,6 @@ def main():
         for i in range(1, 6):
             hover(page, f".release-grid > *:nth-child({i}) .small-btn", hold_ms=900)
 
-        # ── Scene 5 — leaderboard ─────────────────────────────────────────
         print("scene 5: leaderboard")
         smooth_scroll_to(page, 3600)
         page.wait_for_timeout(2200)
@@ -150,7 +145,6 @@ def main():
         # Linger so the audience reads it
         page.wait_for_timeout(3000)
 
-        # ── Scene 6 — back to hero (closing shot) ─────────────────────────
         print("scene 6: closing")
         smooth_scroll_to(page, 0, steps=50, delay_ms=50)
         page.wait_for_timeout(3500)
@@ -159,8 +153,8 @@ def main():
         context.close()
         browser.close()
 
-    # The video file is written when context closes; rename it.
-    raws = list(RAW_DIR.glob("*.webm"))
+    # The video file is written when context closes; take the newest one.
+    raws = sorted(RAW_DIR.glob("*.webm"), key=lambda f: f.stat().st_mtime)
     if not raws:
         raise RuntimeError(f"no video file in {RAW_DIR}")
     src = raws[-1]
