@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_SOLANA_CLUSTER?: string;
-  readonly VITE_SOLANA_RPC?: string;
-  readonly VITE_PROGRAM_ID?: string;
-  readonly VITE_USDC_MINT?: string;
+  readonly VITE_CHAIN?: string;
+  readonly VITE_ESCROW_ADDRESS_SEPOLIA?: string;
+  readonly VITE_ESCROW_ADDRESS_MAINNET?: string;
+  readonly VITE_WALLETCONNECT_PROJECT_ID?: string;
 }
 
 interface ImportMeta {

@@ -5,7 +5,7 @@ import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, Billing, TableV2 } from 'aws-cdk-lib/aws-dynamodb';
-import { ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Distribution, ViewerProtocolPolicy, AllowedMethods, CachePolicy, OriginRequestPolicy } from 'aws-cdk-lib/aws-cloudfront';
 import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 
@@ -76,14 +76,11 @@ export class ScaffoldStack extends Stack {
       new PolicyStatement({
         actions: ['bedrock:InvokeModel', 'bedrock:Converse'],
         resources: [
-          `arn:aws:bedrock:${this.region}::foundation-model/anthropic.claude-*`,
-          `arn:aws:bedrock:${this.region}::foundation-model/amazon.nova-*`,
           `arn:aws:bedrock:*::foundation-model/anthropic.claude-*`,
           `arn:aws:bedrock:*::foundation-model/amazon.nova-*`,
         ],
       }),
     );
-    verifier.role?.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'));
 
     const api = new HttpApi(this, 'VerifierApi');
     api.addRoutes({

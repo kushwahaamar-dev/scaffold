@@ -97,30 +97,6 @@ body {
   align-items: center;
 }
 
-.top-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.top-link {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-decoration: none;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  padding: 5px 10px;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
-}
-
-.top-link:hover {
-  color: var(--text);
-  border-color: #cdbca2;
-  background: #faf7f1;
-}
-
 .network-chip {
   font-size: 12px;
   padding: 7px 12px;
@@ -268,19 +244,6 @@ body {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
 }
-
-.secondary-btn {
-  border: 1px solid var(--line-strong);
-  background: var(--panel-soft);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 10px 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.secondary-btn:hover { border-color: #c9baa2; background: #f0eadf; }
 
 .hero-meta {
   margin-top: 16px;
